@@ -692,6 +692,7 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         # Data buyer diambil dari database, bukan dari callback (tidak bisa dipalsukan).
         uid, nama_asli, username_asli, paket, harga, status = order[0], order[1], order[2], order[3], order[4], order[5]
+        bukti_file_id = order[6] if len(order) > 6 else None
         if status == "selesai":
             await safe_edit(query, "Order #" + str(order_id) + " sudah selesai sebelumnya.")
             return
@@ -707,9 +708,10 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             print("Gagal kirim notif ke buyer", uid, ":", e)
         await safe_edit(query, "Order #" + str(order_id) + " selesai! Notifikasi terkirim ke user.")
 
-        # Auto-post testimoni ke channel: TEKS tersensor saja.
-        # Foto bukti transfer TIDAK lagi diposting publik (privasi: screenshot
-        # transfer bisa berisi nomor rekening & nama lengkap pengirim).
+        # Auto-post testimoni ke channel: FOTO bukti transfer + caption
+        # tersensor (permintaan owner — bukti transfer ikut naik sebagai
+        # bukti sosial toko). Nama & username di caption tetap disensor.
+        # Kalau order tidak punya foto bukti, jatuh ke teks saja.
         nama_sensor = sensor_teks(nama_asli)
         username_sensor = sensor_teks(username_asli) if username_asli else "***"
         teks_testimoni = (
@@ -722,10 +724,17 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "Order sekarang: t.me/" + BOT_USERNAME
         )
         try:
-            await context.bot.send_message(
-                chat_id="@" + CHANNEL_TESTIMONI,
-                text=teks_testimoni
-            )
+            if bukti_file_id:
+                await context.bot.send_photo(
+                    chat_id="@" + CHANNEL_TESTIMONI,
+                    photo=bukti_file_id,
+                    caption=teks_testimoni
+                )
+            else:
+                await context.bot.send_message(
+                    chat_id="@" + CHANNEL_TESTIMONI,
+                    text=teks_testimoni
+                )
         except Exception as e:
             print("Gagal post ke channel:", e)
 
